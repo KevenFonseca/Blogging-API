@@ -40,7 +40,7 @@ async function signin(req, res){
     
         const token = signToken(user)
 
-        res.status(200).send({token, user: {id: user._id, firstName, lastName, email}}) 
+        res.status(200).send({token, user: {id: user._id, firstName: user.firstName, lastName: user.lastName, email: user.email}}) 
     } catch (err) {
         console.log(err)
         res.status(500).send({error: err.message})

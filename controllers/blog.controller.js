@@ -1,4 +1,5 @@
 const blogModel = require('../models/blog.model')
+const readingTime = require('../utils/readingTime')
 
 // Create Blog (logged in)
 async function createBlog(req, res) {
@@ -6,7 +7,9 @@ async function createBlog(req, res) {
         const {title, description, tags = [], body} = req.body
         if(!title || !body) return  res.status(400).send({message: 'Title and body are required'})
 
-        const blog = await blogModel.create({title, description, author: req.user.id,  tags, body})
+        const rt = readingTime(body)    
+        
+        const blog = await blogModel.create({title, description, author: req.user.id, reading_time: rt, tags, body})
         
         res.status(201).send({data: blog})
     } catch (err) {
@@ -63,4 +66,10 @@ async function getSingleBlog(req, res) {
         console.log(err)
         res.status(500).send({err: err.message})
     }
+}
+
+module.exports = {
+    createBlog,
+    getAllPublishedBlogs,
+    getSingleBlog
 }

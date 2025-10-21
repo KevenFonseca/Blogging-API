@@ -1,0 +1,66 @@
+const blogModel = require('../models/blog.model')
+
+// Create Blog (logged in)
+async function createBlog(req, res) {
+    try {
+        const {title, description, tags = [], body} = req.body
+        if(!title || !body) return  res.status(400).send({message: 'Title and body are required'})
+
+        const blog = await blogModel.create({title, description, author: req.user.id,  tags, body})
+        
+        res.status(201).send({data: blog})
+    } catch (err) {
+        console.log(err)
+        res.status(500).send({message: err.message})
+    }
+}
+
+// Get all Published blogs (Public)
+async function getAllPublishedBlogs(req, res) {
+    try {
+        const page = parseInt(req.query.page) || 1
+        const perPage = parseInt(req.query.per_page) || 20
+
+        const filter = {state: 'published'}
+
+        if (req.query.keyword) {
+            const regex = new RegExp(req.query.keyword, 'i')
+            filter.$or = [{title: regex}, {description: regex}]
+        }
+
+        if (req.query.tags) filter.tags = {$all: req.query.tags.split(',')}
+
+        const sortBy = req.query.sortBy || 'timestamp'
+        const order = req.query.order === 'asc' ? 1 : -1
+
+        const total = await blogModel.countDocuments(filter)
+
+        const blogs = await blogModel.find(filter)
+            .populate('author', 'firstName lastName email')
+            .sort({[sortBy]: order})
+            .skip((page - 1) * perPage)
+            .limit(perPage)
+        
+        res.status(200).send({total, page, perPage, data: blogs})
+    } catch (err) {
+        console.log(err)
+        res.status(500).send({error: err.message})
+    }
+}
+
+// Get a single Published blog (Public)
+async function getSingleBlog(req, res) {
+    try {
+        const blog = await blogModel.findOne({_id: req.params.id, state: 'published'})
+        if (!blog) return res.status(404).send({error: 'Not found'})
+
+        blog.read_count = (blog.read_count || 0) + 1
+
+        await blog.save()
+
+        res.status(200).send({data: blog})
+    } catch (err) {
+        console.log(err)
+        res.status(500).send({err: err.message})
+    }
+}

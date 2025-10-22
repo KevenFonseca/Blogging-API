@@ -68,8 +68,101 @@ async function getSingleBlog(req, res) {
     }
 }
 
+// Get all owner blogs (authenticated)
+async function getAllOwnerBlogs(req, res) {
+    try {
+        const page = parseInt(req.query.page || 1)
+        const perPage = parseInt(req.query.per_page || 20)
+        const state = req.query.state
+
+        const filter = {author: req.user._id}
+        if (state) filter.state = state
+
+        const total = await blogModel.countDocuments(filter)
+
+        const blogs = await blogModel.find(filter)
+            .sort({'createdAt': -1})
+            .skip((page - 1) * perPage)
+            .limit(perPage)
+
+        res.status(200).send({total, page, perPage, data: blogs})
+    } catch (err) {
+        console.log(err)
+        res.status(500).send({error: err.message})
+    }
+}
+
+// Update owner blogs (authenticated)
+async function updateOwnerBlogs(req, res) {
+    try {
+        const blog = await blogModel.findById(req.params.id)
+        if (!blog) return res.status(404).send({error: 'Not found'})
+
+        if (String(blog.author) !== String(req.user._id)) return res.status(403).send({error: 'Forbidden'})
+    
+        const {title, description, tags, body, state} = req.body
+
+        if (title) blog.title = title
+        if (description !== undefined) blog.description = description
+        if (tags) blog.tags = tags
+        if (body) {
+            blog.body = body
+            blog.reading_time = readingTime(body)
+        }
+        if (state) blog.state = state
+
+        await blog.save()
+
+        res.status(200).send({data: blog})
+    } catch (err) {
+        console.log(err)
+        res.status(500).send({error: err.message})
+    }  
+}
+
+// Update owner blogs to published state (authenticated)
+async function updateOwnerBlogToPublished(req, res) {
+    try {
+        const blog = await blogModel.findById(req.params.id)
+        if (!blog) return res.status(404).send({error: 'Not found'})
+
+        if (String(blog.author) !== String(req.user._id)) return res.status(403).send({error: 'Forbidden'})
+
+        blog.state = 'published'
+
+        await blog.save()
+
+        res.status(200).send({data: blog})
+    } catch (err) {
+        console.log(err)
+        res.status(500).send({error: err.message})
+    }
+}
+
+// Delete owner blog (authenticated)
+async function deleteOwnerBlogs(req, res) {
+    try {
+        const blog = await blogModel.findById(req.params.id)
+        if (!blog) return res.status(404).send({error: 'Not found'})
+
+        if (String(blog.author) !== String(req.user._id)) return res.status(403).send({error: 'Forbidden'})
+    
+        await blog.deleteOne()
+
+        res.status(200).send({message: 'Blog deleted successfully'})
+    } catch (err) {
+        console.log(err)
+        res.status(500).send({error: err.message})
+    }
+}
+
+
 module.exports = {
     createBlog,
     getAllPublishedBlogs,
-    getSingleBlog
+    getSingleBlog,
+    getAllOwnerBlogs,
+    updateOwnerBlogs,
+    updateOwnerBlogToPublished,
+    deleteOwnerBlogs
 }

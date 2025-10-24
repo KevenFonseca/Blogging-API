@@ -28,7 +28,11 @@ async function getAllPublishedBlogs(req, res) {
 
         if (req.query.keyword) {
             const regex = new RegExp(req.query.keyword, 'i')
-            filter.$or = [{title: regex}, {description: regex}]
+            filter.$or = [
+                {title: regex}, 
+                {description: regex},
+                {tags: regex}
+            ]
         }
 
         if (req.query.tags) filter.tags = {$all: req.query.tags.split(',')}
